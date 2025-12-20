@@ -23,10 +23,11 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
             raise credentials_exception
     except JWTError:
         raise credentials_exception
-        
+
     # Buscamos al usuario en la BD
     user = crud.get_user_by_email(db, email=email)
     if user is None:
         raise credentials_exception
-        
-    return user
+
+    return user 
+

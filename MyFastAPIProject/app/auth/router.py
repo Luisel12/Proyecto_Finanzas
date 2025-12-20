@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 from app.core.database import get_db
 from app.users import crud
-from app.core import security
+from app.core.security import create_access_token, verify_password
 from app.core.config import settings
 from app.auth import schemas
 
@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 @router.post("/login", response_model=schemas.Token)
-def login_for_access_token(
+def login(
     user_login: schemas.UserLogin,
     db: Session = Depends(get_db)
 ):
@@ -36,7 +36,7 @@ def login_for_access_token(
             )
         
         # 3. Validar la contraseña
-        if not security.verify_password(user_login.password, user.hashed_password):
+        if not verify_password(user_login.password, user.hashed_password):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Incorrect email or password",
@@ -45,11 +45,10 @@ def login_for_access_token(
         
         # 4. Crear Token
         logger.info("Creating access token...")
-        access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
         
-        access_token = security.create_access_token(
-            data={"sub": user.email}, 
-            expires_delta=access_token_expires
+        access_token = create_access_token(
+            subject=user.email,
+            user_id=str(user.id) # Convertimos a string por seguridad en el JWT
         )
         
         logger.info("Login successful")
@@ -76,4 +75,3 @@ def login_for_access_token(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"DEBUG: {str(general_error)}"  # TEMPORAL: Muestra el error real
         )
-        
